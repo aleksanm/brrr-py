@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Posts · {{ site_name }}{% endblock %}
+
+{% block content %}
+<h1>Posts</h1>
+{% if page %}
+<ul class="post-list">
+  {% for post in page %}
+  <li>
+    <a href="{% url 'post_detail' post.slug %}">{{ post.title }}</a>
+    <div class="meta">
+      {{ post.category.name }}
+      {% if post.published_at %}· <time datetime="{{ post.published_at|date:'c' }}">{{ post.published_at|date }}</time>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">No posts yet.</p>
+{% endif %}
+{% if page.has_other_pages %}
+<nav class="pagination" aria-label="Pages">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}" rel="prev">Previous</a>{% endif %}
+  <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}" rel="next">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

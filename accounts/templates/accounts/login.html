@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Log in · {{ site_name }}{% endblock %}
+
+{% block content %}
+<h1>Log in</h1>
+{# no action: the form posts to the URL the page was opened at, which keeps ?next= #}
+<form method="post" class="form">
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+  <div role="alert" class="message error">
+    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+  </div>
+  {% endif %}
+  <div class="field">
+    <label for="{{ form.username.id_for_label }}">Username</label>
+    {{ form.username }}
+    {% for error in form.username.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.password.id_for_label }}">Password</label>
+    {# a password input never renders its submitted value #}
+    {{ form.password }}
+    {% for error in form.password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <button type="submit" class="button">Log in</button>
+</form>
+{% endblock %}

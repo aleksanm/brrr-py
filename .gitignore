@@ -1,0 +1,27 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.env
+
+# Virtual environments
+.venv
+
+# Celery beat runtime state
+celerybeat-schedule*
+
+# IDE
+.idea/
+
+# Log files (directory kept for the FileHandler)
+logs/*.log
+
+# Frontend (frontend/dist is covered by dist/ above)
+node_modules/
+staticfiles/
+
+# Local data dump
+posts.json

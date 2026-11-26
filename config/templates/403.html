@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}No access · {{ site_name }}{% endblock %}
+
+{# fixed text only: no exception message, path or permission names #}
+{% block content %}
+<p class="status-code">403</p>
+<h1>No access</h1>
+<p>You do not have access to this page.</p>
+<p><a href="/">Go to the home page</a></p>
+{% endblock %}

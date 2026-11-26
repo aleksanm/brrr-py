@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/claude-stop-check.sh",
+            "timeout": 300,
+            "statusMessage": "Running project checks..."
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "django-expert@django-ai-plugins": true,
+    "django-celery-expert@django-ai-plugins": true,
+    "django-safe-migration@django-ai-plugins": true,
+    "django-reviewer@django-ai-plugins": true
+  },
+  "extraKnownMarketplaces": {
+    "django-ai-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "vintasoftware/django-ai-plugins"
+      }
+    }
+  }
+}

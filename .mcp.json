@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "django": {
+      "command": "uv",
+      "args": [
+        "run",
+        "django-ai-boost",
+        "--settings",
+        "config.settings"
+      ],
+      "env": {
+        "DJANGO_SETTINGS_MODULE": "config.settings"
+      }
+    }
+  }
+}

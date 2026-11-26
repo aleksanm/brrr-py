@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>{{ site_name }}</h1>
+<p class="lead"><strong>{{ published_post_count }}</strong> published post{{ published_post_count|pluralize }}</p>
+{% endblock %}

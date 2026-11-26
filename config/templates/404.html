@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found · {{ site_name }}{% endblock %}
+
+{# fixed text only: no exception message or path #}
+{% block content %}
+<p class="status-code">404</p>
+<h1>Page not found</h1>
+<p>The page you are looking for was not found.</p>
+<p><a href="/">Go to the home page</a></p>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a> &rsaquo;
+  <a href="{% url 'admin:blog_post_changelist' %}">Posts</a> &rsaquo; Ask Claude
+</div>
+{% endblock %}
+{% block content %}
+<form method="post">
+  {% csrf_token %}
+  <p>Semantic search over embedded, published posts, answered by Claude. Posts without an embedding are invisible to it.</p>
+  <textarea name="question" rows="3" style="width:100%;max-width:50em" placeholder="Ask a question about your posts...">{{ question }}</textarea>
+  <div class="submit-row"><input type="submit" value="Ask" class="default"></div>
+</form>
+{% if error %}<p class="errornote">{{ error }}</p>{% endif %}
+{% if answer %}
+  <h2>Answer</h2>
+  <div style="white-space:pre-wrap;max-width:60em">{{ answer.text }}</div>
+  <h2>Sources</h2>
+  <ul>
+    {% for p in answer.posts %}
+      <li>#{{ p.pk }} <a href="{% url 'admin:blog_post_change' p.pk %}">{{ p.title }}</a> (distance {{ p.distance|floatformat:3 }})</li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% endblock %}

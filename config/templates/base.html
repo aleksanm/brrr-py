@@ -1,0 +1,65 @@
+{% load django_vite i18n %}<!doctype html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ site_name }}{% endblock %}</title>
+    {# Applies the saved color theme before first paint. Same key and rule as frontend/theme.js; keep in step. #}
+    <script>
+      try {
+        var theme = localStorage.getItem("theme");
+        if (theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.classList.add("dark");
+        }
+      } catch (e) {
+        // storage blocked: fall back to the OS setting, as theme.js does
+        if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.classList.add("dark");
+      }
+    </script>
+    {# a plain link in development too (the Vite dev server serves the CSS), so pages never paint unstyled #}
+    <link rel="stylesheet" href="{% vite_asset_url "frontend/app.css" %}">
+    {% vite_hmr_client %}
+    {% vite_asset "frontend/app.js" %}
+  </head>
+  <body>
+    {# resolver_match is missing on unknown URLs, so no link is current on those 404 pages #}
+    {% with section=request.resolver_match.url_name %}
+    <header class="site-header">
+      <a class="brand" href="/">{{ site_name }}</a>
+      <nav aria-label="Site">
+        <a href="/"{% if section == "welcome" %} aria-current="page"{% endif %}>Home</a>
+        {% if perms.blog.view_post %}
+        <a href="/posts/"{% if section == "post_list" or section == "post_detail" %} aria-current="page"{% endif %}>Posts</a>
+        {% endif %}
+      </nav>
+      <div class="site-tools">
+        {# frontend/theme.js selects the saved choice and applies changes #}
+        <select aria-label="Theme">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+          <option value="system" selected>System</option>
+        </select>
+        {% if user.is_authenticated %}
+        <span class="username">{{ user.get_username }}</span>
+        <form method="post" action="/logout/">
+          {% csrf_token %}
+          <button type="submit" class="button secondary">Log out</button>
+        </form>
+        {% else %}
+        <a href="/login/">Log in</a>
+        {% endif %}
+      </div>
+    </header>
+    {% endwith %}
+    <main>
+      {# always present, so assistive technology announces messages put into it #}
+      <div class="messages" role="status">
+        {% for message in messages %}
+        <p class="message {{ message.level_tag }}">{{ message }}</p>
+        {% endfor %}
+      </div>
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

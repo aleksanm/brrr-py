@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "setup": ["uv sync", "bun install"]
+  },
+  "preview": {
+    "url": "http://localhost:8000",
+    "command": "./scripts/dev.sh"
+  }
+}

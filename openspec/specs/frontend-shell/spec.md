@@ -1,0 +1,138 @@
+# frontend-shell Specification
+
+## Purpose
+
+Defines how the public site renders pages: every URL returns a complete server-rendered HTML document in one shared
+layout, whose header holds the site name, the navigation, the theme control and the sign-in state.
+
+## Requirements
+
+### Requirement: Welcome page shows site name and published post count
+
+The home page SHALL display the site name and the number of published posts. Draft posts SHALL NOT be counted.
+
+#### Scenario: Count excludes drafts
+
+- **WHEN** the database holds 3 published posts and 2 draft posts and `/` is requested
+- **THEN** the page shows a published post count of 3
+
+#### Scenario: Empty site
+
+- **WHEN** no posts are published and `/` is requested
+- **THEN** the page renders and shows a published post count of 0
+
+### Requirement: Pages are complete server-rendered HTML documents
+
+Every public page SHALL be returned as a complete HTML document that already contains the page's content and that
+loads the site's stylesheet and script. Reading content, following navigation, logging in and logging out SHALL work
+with JavaScript disabled. Links between pages SHALL be ordinary navigations.
+
+#### Scenario: Browser opens the home page
+
+- **WHEN** a client sends `GET /`
+- **THEN** the response is 200 with an HTML content type
+- **AND** the document contains the welcome content in its HTML and references the site's stylesheet and script
+
+#### Scenario: Content does not depend on scripts
+
+- **WHEN** a client that runs no JavaScript requests any public page
+- **THEN** the page's content, navigation links and forms are present in the response
+
+### Requirement: Header shows the site name and navigation
+
+Every page, the login and error pages included, SHALL show a header with the site name, linking to `/`, and a "Home"
+link (`/`). It SHALL show a "Posts" link (`/posts/`) only when the user may view posts. It SHALL mark the current
+section's link as the current page. The links SHALL be reachable on narrow screens without opening a menu.
+
+#### Scenario: Navigation for a reader
+
+- **WHEN** a user allowed to view posts views `/posts/` or a post page
+- **THEN** the header shows "Home" linking to `/` and "Posts" linking to `/posts/`, with "Posts" marked as the current
+  page link (`aria-current="page"`)
+
+#### Scenario: Home is current on the home page
+
+- **WHEN** a user allowed to view posts views `/`
+- **THEN** "Home" is marked as the current page link, and "Posts" is not
+
+#### Scenario: Posts hidden from anonymous visitors
+
+- **WHEN** an anonymous visitor views `/`
+- **THEN** the header shows "Home" and no "Posts" link
+
+#### Scenario: Posts hidden from users without the permission
+
+- **WHEN** a signed-in user who may not view posts views `/`
+- **THEN** the header shows "Home" and no "Posts" link
+
+#### Scenario: Narrow screen
+
+- **WHEN** a visitor views any page on a narrow screen
+- **THEN** the site name and the navigation links are visible without opening a menu, and the page does not scroll
+  sideways
+
+### Requirement: Header shows the sign-in state
+
+For an anonymous visitor the header SHALL show a "Log in" link to `/login/`. For a signed-in user it SHALL show the
+username and a "Log out" button that submits a CSRF-protected POST to `/logout/`.
+
+#### Scenario: Anonymous header
+
+- **WHEN** an anonymous visitor views any page
+- **THEN** the header shows "Log in" linking to `/login/`, and no "Log out" button
+
+#### Scenario: Signed-in header
+
+- **WHEN** a signed-in user with username `alice` views any page
+- **THEN** the header shows `alice` and a "Log out" button, and no "Log in" link
+
+#### Scenario: Logging out from the header
+
+- **WHEN** a signed-in user activates "Log out"
+- **THEN** a POST is sent to `/logout/`, the user lands on `/`, and the header shows "Log in"
+
+### Requirement: Header holds the theme control
+
+The header SHALL hold the color theme control, with the accessible name "Theme", on every page and for anonymous and
+signed-in visitors alike. It SHALL be visible on narrow screens without opening a menu.
+
+#### Scenario: Theme control on every page
+
+- **WHEN** any visitor views any page, the login page included
+- **THEN** the header contains a control with the accessible name "Theme" that offers Light, Dark and System
+
+#### Scenario: Theme control on a narrow screen
+
+- **WHEN** a visitor on a narrow screen views any page
+- **THEN** the control named "Theme" is visible
+
+### Requirement: Pages show messages from the server
+
+When a page is delivered with messages from the server, each message SHALL be shown in the page, above its content,
+styled by its level (success, info, warning, error) and announced to assistive technology. A message SHALL be shown on
+one page load only.
+
+#### Scenario: Message after a redirect
+
+- **WHEN** an action stores a success message and redirects, and the client loads the target page
+- **THEN** that page shows the message text, marked as a success message
+
+#### Scenario: Message is not repeated
+
+- **WHEN** the client loads the same page again
+- **THEN** the message is not shown
+
+### Requirement: Frontend formatting and build are part of the green check
+
+The project check SHALL fail when the frontend sources are not formatted to the project's style, or when the frontend
+does not build for production.
+
+#### Scenario: Unformatted source blocks the check
+
+- **WHEN** a frontend script or stylesheet is not formatted to the project's style
+- **THEN** `./scripts/check.sh` exits non-zero
+
+#### Scenario: Broken build blocks the check
+
+- **WHEN** the frontend entry point imports a file that does not exist
+- **THEN** `./scripts/check.sh` exits non-zero
