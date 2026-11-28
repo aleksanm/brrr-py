@@ -158,7 +158,10 @@ section is marked with `aria-current="page"` from the URL name. "Posts" shows on
 users who hold `blog.view_post`, and "New post" only to users who hold `blog.add_post`.
 
 Messages from `django.contrib.messages` are printed above the page content, styled by
-level, on the next page load.
+level, on the next page load. A message added with `extra_tags="toast"` (as "Post
+published." is) floats at the bottom of the window instead, without moving the content,
+and leaves after about five seconds. That is a CSS animation, so it needs no script; it
+waits while the pointer rests on the toast and skips the fade under reduced motion.
 
 The public post pages are `/posts/` (published posts, 10 per page, `?page=n`) and
 `/posts/<slug>/` (`blog/views.py`). Drafts 404 there for everyone; preview them in the

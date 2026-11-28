@@ -579,7 +579,7 @@ def test_post_form_with_no_data_has_an_error_on_every_field():
 
 
 NEW = "/posts/new/"
-PUBLISHED_MESSAGE = '<p class="message success">Post published.</p>'
+PUBLISHED_MESSAGE = '<p class="message toast success">Post published.</p>'
 
 
 @pytest.fixture
@@ -983,7 +983,27 @@ def test_author_publishes_a_post_from_the_header_link(author_site, queued, page:
 
     expect(page).to_have_url(f"{author_site}/posts/hello-browser/")
     expect(page.get_by_role("heading", level=1)).to_have_text("Hello browser")
-    expect(page.get_by_role("status").get_by_text("Post published.")).to_be_visible()
+    expect(page.locator("article p")).to_have_text(["First line", "Second line"])
+
+    # the confirmation is a toast: fixed at the bottom of the window, taking no space above the post
+    message = page.get_by_role("status").get_by_text("Post published.")
+    expect(message).to_be_visible()
+    expect(message).to_have_css("position", "fixed")
+    box, viewport = message.bounding_box(), page.viewport_size
+    assert box and viewport
+    assert viewport["height"] / 2 < box["y"]
+    assert box["y"] + box["height"] <= viewport["height"]
+    assert page.evaluate(
+        """() => {
+            const main = document.querySelector("main");
+            const contentTop = main.getBoundingClientRect().top + parseFloat(getComputedStyle(main).paddingTop);
+            return document.querySelector("main h1").getBoundingClientRect().top === contentTop;
+        }"""
+    )
+    # it leaves by itself; finishing the animation stands in for the five seconds
+    page.evaluate("document.getAnimations().forEach((animation) => animation.finish())")
+    expect(message).to_be_hidden()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Hello browser")
     expect(page.locator("article p")).to_have_text(["First line", "Second line"])
     post = Post.objects.get(slug="hello-browser")
     assert (post.author.username, post.category.name) == ("author", "Notes")

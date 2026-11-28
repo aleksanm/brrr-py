@@ -59,7 +59,7 @@
       {# always present, so assistive technology announces messages put into it #}
       <div class="messages" role="status">
         {% for message in messages %}
-        <p class="message {{ message.level_tag }}">{{ message }}</p>
+        <p class="message {{ message.tags }}">{{ message }}</p>
         {% endfor %}
       </div>
       {% block content %}{% endblock %}

@@ -61,7 +61,7 @@ def post_create(request: HttpRequest):
             body=form.cleaned_data["body"],
             category=form.cleaned_data["category"],
         )
-        messages.success(request, gettext("Post published."))
+        messages.success(request, gettext("Post published."), extra_tags="toast")
         # add_post can be granted without view_post: the post page would be a 403
         if user.has_perm("blog.view_post"):
             return redirect("post_detail", slug=post.slug)

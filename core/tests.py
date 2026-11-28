@@ -277,6 +277,11 @@ def _act(request):
     return redirect("/")
 
 
+def _act_with_toast(request):
+    messages.success(request, MESSAGE_TEXT, extra_tags="toast")
+    return redirect("/")
+
+
 def _refuse(request):
     raise PermissionDenied(SECRET)
 
@@ -289,6 +294,7 @@ class ExtraUrls:
     urlpatterns = [
         path("", welcome, name="welcome"),
         path("act/", _act),
+        path("act-toast/", _act_with_toast),
         path("refuse-here/", _refuse),
         path("missing-here/", _missing),
         path("", include("accounts.urls")),
@@ -309,6 +315,17 @@ def test_message_is_shown_once_after_a_redirect(client, get_html, extra_urls):
     assert '<p class="message success">Saved &amp; done.</p>' in html
     # above the page's content
     assert html.index('class="message success"') < html.index("<h1>")
+
+    assert 'class="message ' not in get_html()
+
+
+def test_toast_message_carries_its_tag_and_level(client, get_html, extra_urls):
+    client.get("/act-toast/")
+
+    html = get_html()
+    start = html.index('<div class="messages" role="status">')
+    status_region = html[start : html.index("</div>", start)]
+    assert '<p class="message toast success">Saved &amp; done.</p>' in status_region
 
     assert 'class="message ' not in get_html()
 
@@ -672,3 +689,191 @@ def test_message_shows_in_the_page(site, settings, page: Page, console_errors):
     expect(message).to_be_visible()
     expect(message).to_have_class(re.compile(r"\binfo\b"))
     assert console_errors == []
+
+
+# toast browser tests: "/" carries an ordinary message and a toast, "/toast-only/" a toast, "/plain/" nothing
+
+TOAST_TEXT = "Saved as a toast."
+
+
+def _welcome_with_both(request):
+    messages.info(request, FLASH_TEXT)
+    messages.success(request, TOAST_TEXT, extra_tags="toast")
+    return welcome(request)
+
+
+def _welcome_with_toast(request):
+    messages.success(request, TOAST_TEXT, extra_tags="toast")
+    return welcome(request)
+
+
+class ToastUrls:
+    urlpatterns = [
+        path("", _welcome_with_both),
+        path("toast-only/", _welcome_with_toast),
+        path("plain/", welcome),
+        path("", include("accounts.urls")),
+    ]
+
+
+@pytest.fixture
+def toast_site(site, settings) -> str:
+    settings.ROOT_URLCONF = ToastUrls
+    return site
+
+
+def toast(page: Page):
+    return page.get_by_role("status").get_by_text(TOAST_TEXT)
+
+
+def box_of(locator) -> dict[str, float]:
+    box = locator.bounding_box()
+    assert box, "element has no box"
+    return box
+
+
+def viewport_of(page: Page) -> tuple[int, int]:
+    size = page.viewport_size
+    assert size, "no viewport"
+    return size["width"], size["height"]
+
+
+def animation_of(locator) -> dict[str, str]:
+    return locator.evaluate(
+        """el => {
+            const s = getComputedStyle(el);
+            return {
+                name: s.animationName,
+                delay: s.animationDelay,
+                duration: s.animationDuration,
+                fill: s.animationFillMode,
+                timing: s.animationTimingFunction,
+                state: s.animationPlayState,
+            };
+        }"""
+    )
+
+
+def finish_animations(page: Page) -> None:
+    """Jump to the end of every animation, so no test waits out the toast's five seconds."""
+    page.evaluate("document.getAnimations().forEach((animation) => animation.finish())")
+
+
+def expect_inside_window_at_the_bottom(page: Page, locator) -> None:
+    width, height = viewport_of(page)
+    box = box_of(locator)
+    assert box["x"] >= 0
+    assert box["x"] + box["width"] <= width
+    assert box["y"] > height / 2
+    assert box["y"] + box["height"] <= height
+
+
+@e2e
+def test_toast_floats_at_the_bottom_and_an_ordinary_message_stays_above(
+    toast_site, page: Page, console_errors
+):
+    page.goto(f"{toast_site}/")
+
+    expect(toast(page)).to_be_visible()
+    expect(toast(page)).to_have_class(re.compile(r"\bsuccess\b"))
+    expect(toast(page)).to_have_css("position", "fixed")
+    expect_inside_window_at_the_bottom(page, toast(page))
+    header = box_of(page.locator("header"))
+    assert box_of(toast(page))["y"] >= header["y"] + header["height"]
+
+    ordinary = box_of(page.get_by_role("status").get_by_text(FLASH_TEXT))
+    assert ordinary["y"] + ordinary["height"] <= box_of(page.get_by_role("heading", level=1))["y"]
+    assert console_errors == []
+
+
+@e2e
+def test_toast_does_not_move_the_content(toast_site, page: Page, console_errors):
+    heading = page.get_by_role("heading", level=1)
+    page.goto(f"{toast_site}/plain/")
+    expect(page.get_by_role("status").locator(".message")).to_have_count(0)
+    without_messages = box_of(heading)["y"]
+
+    page.goto(f"{toast_site}/toast-only/")
+
+    expect(toast(page)).to_be_visible()
+    assert box_of(heading)["y"] == without_messages
+    assert console_errors == []
+
+
+@e2e
+def test_toast_fits_a_narrow_screen(toast_site, page: Page, console_errors):
+    page.set_viewport_size({"width": 320, "height": 700})
+    page.goto(f"{toast_site}/")
+
+    expect(toast(page)).to_be_visible()
+    expect_inside_window_at_the_bottom(page, toast(page))
+    assert page.evaluate(
+        "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
+    )
+    assert console_errors == []
+
+
+@e2e
+def test_toast_leaves_after_five_seconds_and_the_ordinary_message_stays(
+    toast_site, page: Page, console_errors
+):
+    page.goto(f"{toast_site}/")
+    expect(toast(page)).to_be_visible()
+
+    animation = animation_of(toast(page))
+    assert (animation["delay"], animation["duration"]) == ("5s", "0.5s")
+    assert animation["fill"] == "forwards"
+    assert animation["timing"] == "ease"  # a fade
+
+    finish_animations(page)
+
+    expect(toast(page)).to_be_hidden()
+    expect(page.get_by_role("status").get_by_text(FLASH_TEXT)).to_be_visible()
+    expect(page.get_by_role("heading", level=1)).to_be_visible()
+    assert console_errors == []
+
+
+@e2e
+def test_pointer_on_the_toast_pauses_its_exit(toast_site, page: Page, console_errors):
+    page.goto(f"{toast_site}/")
+    assert animation_of(toast(page))["state"] == "running"
+
+    toast(page).hover()
+    assert animation_of(toast(page))["state"] == "paused"
+
+    page.mouse.move(0, 0)
+    assert animation_of(toast(page))["state"] == "running"
+    assert console_errors == []
+
+
+@e2e
+def test_toast_leaves_without_a_fade_under_reduced_motion(
+    toast_site, page: Page, console_errors
+):
+    page.emulate_media(reduced_motion="reduce")
+    page.goto(f"{toast_site}/")
+    expect(toast(page)).to_be_visible()
+
+    animation = animation_of(toast(page))
+    assert (animation["delay"], animation["duration"]) == ("5s", "0.5s")
+    assert animation["timing"].startswith("steps(1")
+
+    finish_animations(page)
+    expect(toast(page)).to_be_hidden()
+    assert console_errors == []
+
+
+@e2e
+def test_toast_shows_and_leaves_without_javascript(toast_site, page: Page):
+    page.route("**/*.js", lambda route: route.abort())
+    page.goto(f"{toast_site}/")
+
+    expect(toast(page)).to_be_visible()
+    expect_inside_window_at_the_bottom(page, toast(page))
+    animation = animation_of(toast(page))
+    assert animation["name"] == "toast-leave"
+    assert (animation["delay"], animation["duration"]) == ("5s", "0.5s")
+    assert animation["fill"] == "forwards"
+
+    finish_animations(page)
+    expect(toast(page)).to_be_hidden()

@@ -269,6 +269,44 @@ textarea {
     border-left-color: var(--destructive);
 }
 
+/* A toast (a message with the extra tag "toast"): floats at the bottom of the window, out of the flow */
+.message.toast {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 10;
+    max-width: 24rem;
+    margin: 0;
+    box-shadow: 0 0.5rem 1.5rem oklch(0 0 0 / 25%);
+    /* leaves by itself, without a script: 5s visible, a 0.5s fade, then the end state holds */
+    animation: toast-leave 0.5s 5s forwards;
+}
+
+.message.toast:hover {
+    animation-play-state: paused;
+}
+
+@keyframes toast-leave {
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+@media (max-width: 30rem) {
+    .message.toast {
+        left: 1rem;
+        max-width: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* no fade: gone in one step at the end of the same time */
+    .message.toast {
+        animation-timing-function: steps(1, end);
+    }
+}
+
 /* Pages */
 .lead {
     font-size: 1.125rem;
