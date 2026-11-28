@@ -85,15 +85,25 @@ class PostFactory(DjangoModelFactory[Post]):
     tags = PostGeneration(_set_tags)
 
 
-def _join_readers(user: User, create: bool, extracted, **kwargs) -> None:
-    if not create:
-        return
+def _join_group(user: User, name: str, *codenames: str) -> None:
     # get_or_create, not get: transactional tests flush the group the migration made
-    readers, _ = Group.objects.get_or_create(name="Readers")
-    readers.permissions.add(
-        Permission.objects.get(content_type__app_label="blog", codename="view_post")
+    group, _ = Group.objects.get_or_create(name=name)
+    group.permissions.add(
+        *Permission.objects.filter(
+            content_type__app_label="blog", codename__in=codenames
+        )
     )
-    user.groups.add(readers)
+    user.groups.add(group)
+
+
+def _join_readers(user: User, create: bool, extracted, **kwargs) -> None:
+    if create:
+        _join_group(user, "Readers", "view_post")
+
+
+def _join_authors(user: User, create: bool, extracted, **kwargs) -> None:
+    if create:
+        _join_group(user, "Authors", "add_post", "view_post")
 
 
 class ReaderFactory(UserFactory):
@@ -103,3 +113,12 @@ class ReaderFactory(UserFactory):
         skip_postgeneration_save = True  # groups.add() writes the m2m row itself
 
     readers = PostGeneration(_join_readers)
+
+
+class AuthorFactory(UserFactory):
+    """A user in the Authors group, so allowed to add and to view posts."""
+
+    class Meta:
+        skip_postgeneration_save = True  # groups.add() writes the m2m row itself
+
+    authors = PostGeneration(_join_authors)

@@ -32,6 +32,9 @@
         {% if perms.blog.view_post %}
         <a href="/posts/"{% if section == "post_list" or section == "post_detail" %} aria-current="page"{% endif %}>Posts</a>
         {% endif %}
+        {% if perms.blog.add_post %}
+        <a href="/posts/new/"{% if section == "post_create" %} aria-current="page"{% endif %}>New post</a>
+        {% endif %}
       </nav>
       <div class="site-tools">
         {# frontend/theme.js selects the saved choice and applies changes #}

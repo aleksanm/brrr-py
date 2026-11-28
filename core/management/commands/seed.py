@@ -4,7 +4,13 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import User
-from blog.factories import CategoryFactory, PostFactory, ReaderFactory, TagFactory
+from blog.factories import (
+    AuthorFactory,
+    CategoryFactory,
+    PostFactory,
+    ReaderFactory,
+    TagFactory,
+)
 from blog.models import Category, Post, Tag
 
 
@@ -17,6 +23,12 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser) -> None:
         parser.add_argument("--users", type=int, default=5)
+        parser.add_argument(
+            "--authors",
+            type=int,
+            default=1,
+            help="Users in the Authors group, who can publish from /posts/new/",
+        )
         parser.add_argument("--categories", type=int, default=5)
         parser.add_argument("--tags", type=int, default=15)
         parser.add_argument("--posts", type=int, default=50)
@@ -48,6 +60,8 @@ class Command(BaseCommand):
 
             # readers, so a seeded site's posts can be read after logging in
             ReaderFactory.create_batch(options["users"])
+            # authors, so someone other than the superuser can use the create form
+            AuthorFactory.create_batch(options["authors"])
             CategoryFactory.create_batch(options["categories"])
             TagFactory.create_batch(options["tags"])
 
@@ -68,7 +82,8 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Seeded {options['users']} users, {options['categories']} categories, "
+                f"Seeded {options['users']} users, {options['authors']} authors, "
+                f"{options['categories']} categories, "
                 f"{options['tags']} tags, {options['posts']} posts. Log in as admin/admin."
             )
         )

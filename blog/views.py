@@ -1,9 +1,16 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import InvalidPage, Paginator
 from django.http import Http404, HttpRequest
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.translation import gettext
+from django.views.decorators.http import require_http_methods
 
-from .models import Post
+from accounts.models import User
+
+from .forms import PostForm
+from .models import Category, Post
+from .services import create_post
 
 PAGE_SIZE = 10
 
@@ -38,3 +45,27 @@ def post_detail(request: HttpRequest, slug: str):
     # the body is plain text: each non-blank line is a paragraph
     lines = [line for line in post.body.splitlines() if line.strip()]
     return render(request, "blog/post_detail.html", {"post": post, "lines": lines})
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+@permission_required("blog.add_post", raise_exception=True)
+def post_create(request: HttpRequest):
+    user = request.user
+    assert isinstance(user, User)  # login_required: never anonymous
+    form = PostForm(request.POST) if request.method == "POST" else PostForm()
+    if form.is_valid():
+        post = create_post(
+            author=user,
+            title=form.cleaned_data["title"],
+            body=form.cleaned_data["body"],
+            category=form.cleaned_data["category"],
+        )
+        messages.success(request, gettext("Post published."))
+        # add_post can be granted without view_post: the post page would be a 403
+        if user.has_perm("blog.view_post"):
+            return redirect("post_detail", slug=post.slug)
+        return redirect("welcome")
+    # without a category there is nothing to choose, so the template shows a note instead of the form
+    context = {"form": form, "has_categories": Category.objects.exists()}
+    return render(request, "blog/post_form.html", context)

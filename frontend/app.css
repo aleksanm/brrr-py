@@ -101,7 +101,8 @@ a:hover {
 
 button,
 input,
-select {
+select,
+textarea {
     font: inherit;
     color: inherit;
 }
@@ -173,6 +174,11 @@ main {
     max-width: 22rem;
 }
 
+/* a form with long text, such as a post: as wide as the page */
+.form.wide {
+    max-width: none;
+}
+
 .form .button {
     justify-self: start;
 }
@@ -187,15 +193,23 @@ label {
 }
 
 input,
-select {
+select,
+textarea {
     padding: 0.4rem 0.6rem;
     border: 1px solid var(--input);
     border-radius: calc(var(--radius) * 0.8);
     background: var(--background);
 }
 
-.field input {
+.field input,
+.field select,
+.field textarea {
     width: 100%;
+}
+
+.field textarea {
+    min-height: 16rem;
+    resize: vertical;
 }
 
 .field-error {

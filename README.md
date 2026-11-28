@@ -35,6 +35,16 @@ The ports are fixed, so only one workspace can run the app at a time.
 Staff and authors sign in at `/login/`; the header on every page shows Log in or Log out.
 There is no sign-up: create accounts in the admin (`/admin/`). Logout is a POST to `/logout/`.
 
+Two groups, made by migrations, say what an account may do on the site. Add users to them in
+the admin:
+
+| Group | Permissions | Lets a user |
+| ----- | ----------- | ----------- |
+| Readers | `blog.view_post` | read the posts at `/posts/` |
+| Authors | `blog.add_post`, `blog.view_post` | also publish a post from `/posts/new/` |
+
+Neither needs staff status.
+
 `.env`:
 
 | Variable            | Purpose                                             |
@@ -63,8 +73,8 @@ uv run celery -A config beat -l info
 
 ## How search and Ask work
 
-- Publishing a post in the admin queues `embed_post`, which stores a Voyage
-  embedding in `Post.embedding`.
+- Publishing a post in the admin, or from the form at `/posts/new/`, queues
+  `embed_post`, which stores a Voyage embedding in `Post.embedding`.
 - Full-text search: `blog.search.search_posts`. Semantic search:
   `blog.search.semantic_search`.
 - Ask: the question is embedded, the 5 nearest **published** posts are sent to
@@ -96,6 +106,7 @@ fills its `content` block:
 | welcome `/` | `core.views.welcome` | `core/templates/core/welcome.html` |
 | login `/login/` | `accounts.views.login_view` | `accounts/templates/accounts/login.html` |
 | posts list `/posts/` | `blog.views.post_list` | `blog/templates/blog/post_list.html` |
+| new post `/posts/new/` | `blog.views.post_create` | `blog/templates/blog/post_form.html` |
 | post `/posts/<slug>/` | `blog.views.post_detail` | `blog/templates/blog/post_detail.html` |
 | 403, 404 | Django's default handlers | `config/templates/403.html`, `404.html` |
 
@@ -144,7 +155,7 @@ the sign-in state: the username and a Log out button (a plain POST form, no
 confirmation), or a Log in link. The header wraps on narrow screens; there is no menu to
 open. Add a navigation link in the `<nav aria-label="Site">` element there; the current
 section is marked with `aria-current="page"` from the URL name. "Posts" shows only to
-users who hold `blog.view_post`.
+users who hold `blog.view_post`, and "New post" only to users who hold `blog.add_post`.
 
 Messages from `django.contrib.messages` are printed above the page content, styled by
 level, on the next page load.
@@ -153,6 +164,13 @@ The public post pages are `/posts/` (published posts, 10 per page, `?page=n`) an
 `/posts/<slug>/` (`blog/views.py`). Drafts 404 there for everyone; preview them in the
 admin. A post's body is plain text: each line is a paragraph, and HTML in it is shown
 as text. Dates are printed in the server's language and time zone.
+
+`/posts/new/` is the create form: title, category and body. A valid submission publishes
+the post at once, with the signed-in user as author, through `blog.services.create_post`,
+which also queues the subscriber notification and the embedding. The slug is made from the
+title (`hello`, then `hello-2` when taken); `new` is reserved for the form's own address.
+Categories and tags are still managed in the admin, and there are no drafts or editing on
+the site.
 
 ### Color theme
 
@@ -196,7 +214,7 @@ All live in `core/management/commands/`. Run with `uv run python manage.py <comm
 | `ask_posts <question>` | Ask Claude about the posts. Prints the answer and source posts. Quotes are optional. |
 | `export_posts [path]` | Write all posts to a JSON file (default `posts.json`). |
 | `import_posts [path] [--author USER]` | Load posts from that file (default `posts.json`). |
-| `seed [--users N] [--categories N] [--tags N] [--posts N] [--fresh] [--seed N] [--force]` | Fill the database with fake data from the factories and ensure an `admin`/`admin` superuser. `--fresh` deletes posts, tags, categories and non-superusers first; `--seed` makes the data reproducible. Refuses to run with `DEBUG` off unless `--force`. Leaves embeddings empty. |
+| `seed [--users N] [--authors N] [--categories N] [--tags N] [--posts N] [--fresh] [--seed N] [--force]` | Fill the database with fake data from the factories and ensure an `admin`/`admin` superuser. `--users` are readers; `--authors` (default 1) are in the Authors group and can publish from `/posts/new/`; all have the password `password`. `--fresh` deletes posts, tags, categories and non-superusers first; `--seed` makes the data reproducible. Refuses to run with `DEBUG` off unless `--force`. Leaves embeddings empty. |
 | `queue_command <name> [args]` | Run any management command on a Celery worker (`--queue`, `--delay`). |
 
 ### Backfill

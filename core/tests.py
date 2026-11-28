@@ -2,6 +2,7 @@ import re
 
 import pytest
 from django.contrib import messages
+from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.core.management import CommandError, call_command
 from django.http import Http404
@@ -12,7 +13,7 @@ from playwright.sync_api import ConsoleMessage, Page, expect
 
 from accounts.factories import UserFactory
 from accounts.models import User
-from blog.factories import PostFactory, ReaderFactory
+from blog.factories import AuthorFactory, CategoryFactory, PostFactory, ReaderFactory
 from blog.models import Category, Post, Tag
 from core.views import welcome
 
@@ -26,8 +27,13 @@ def seed(**options):
 def test_seed_creates_data_and_admin():
     seed()
     assert User.objects.filter(username="admin", is_superuser=True).exists()
-    assert User.objects.filter(is_superuser=False).count() == 2
+    # 2 readers (--users) and 1 author (the --authors default)
+    assert User.objects.filter(is_superuser=False).count() == 3
     assert User.objects.filter(is_superuser=False, groups__name="Readers").count() == 2
+    author = User.objects.get(groups__name="Authors")
+    assert author.has_perm("blog.add_post")
+    assert author.has_perm("blog.view_post")
+    assert not author.is_staff
     assert Category.objects.count() == 2
     assert Tag.objects.count() == 3
     assert Post.objects.count() == 4
@@ -36,9 +42,15 @@ def test_seed_creates_data_and_admin():
 
 def test_seed_fresh_replaces_data_but_keeps_superusers():
     PostFactory.create_batch(3)
-    seed(fresh=True)
+    seed(fresh=True, authors=2)
     assert Post.objects.count() == 4
-    assert User.objects.filter(is_superuser=False).count() == 2
+    assert User.objects.filter(is_superuser=False).count() == 4
+    assert User.objects.filter(groups__name="Authors").count() == 2
+
+
+def test_seed_without_authors():
+    seed(authors=0)
+    assert not User.objects.filter(groups__name="Authors").exists()
 
 
 def test_seed_refuses_without_debug(settings):
@@ -79,6 +91,8 @@ HOME_LINK = '<a href="/">Home</a>'
 HOME_LINK_CURRENT = '<a href="/" aria-current="page">Home</a>'
 POSTS_LINK = '<a href="/posts/">Posts</a>'
 POSTS_LINK_CURRENT = '<a href="/posts/" aria-current="page">Posts</a>'
+NEW_POST_LINK = '<a href="/posts/new/">New post</a>'
+NEW_POST_LINK_CURRENT = '<a href="/posts/new/" aria-current="page">New post</a>'
 LOG_IN_LINK = '<a href="/login/">Log in</a>'
 LOG_OUT_FORM = '<form method="post" action="/logout/">'
 
@@ -168,6 +182,57 @@ def test_header_hides_posts_from_a_user_without_the_permission(client, get_html)
     html = get_html()
 
     assert HOME_LINK_CURRENT in html
+    assert 'href="/posts/"' not in html
+
+
+def test_header_for_an_author_on_the_home_page(client, get_html):
+    client.force_login(AuthorFactory())
+
+    html = get_html()
+
+    assert HOME_LINK_CURRENT in html
+    assert POSTS_LINK in html
+    assert NEW_POST_LINK in html
+    assert html.index(HOME_LINK_CURRENT) < html.index(POSTS_LINK) < html.index(NEW_POST_LINK)
+
+
+@pytest.mark.parametrize("categories", [1, 0])  # the form, and the note shown without categories
+def test_header_marks_only_new_post_as_current_on_the_create_page(
+    client, get_html, categories
+):
+    client.force_login(AuthorFactory())
+    CategoryFactory.create_batch(categories)
+
+    html = get_html("/posts/new/")
+
+    assert NEW_POST_LINK_CURRENT in html
+    assert HOME_LINK in html
+    assert POSTS_LINK in html
+    assert html.count('aria-current="page"') == 1
+
+
+@pytest.mark.parametrize("make_user", [None, UserFactory, ReaderFactory])
+@pytest.mark.parametrize("url", ["/", "/posts/", "/login/", "/no-such-page/"])
+def test_header_hides_new_post_from_users_who_may_not_add_posts(
+    client, get_html, make_user, url
+):
+    if make_user:
+        client.force_login(make_user())
+
+    assert "New post" not in get_html(url)
+
+
+def test_header_shows_new_post_without_posts_to_a_user_with_only_add_post(client, get_html):
+    user = UserFactory()
+    user.user_permissions.add(
+        Permission.objects.get(content_type__app_label="blog", codename="add_post")
+    )
+    client.force_login(user)
+
+    html = get_html()
+
+    assert HOME_LINK_CURRENT in html
+    assert NEW_POST_LINK in html
     assert 'href="/posts/"' not in html
 
 

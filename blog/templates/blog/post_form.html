@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}New post · {{ site_name }}{% endblock %}
+
+{% block content %}
+<h1>New post</h1>
+{% if has_categories %}
+<form method="post" class="form wide">
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+  <div role="alert" class="message error">
+    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+  </div>
+  {% endif %}
+  <div class="field">
+    <label for="{{ form.title.id_for_label }}">Title</label>
+    {{ form.title }}
+    {% for error in form.title.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.category.id_for_label }}">Category</label>
+    {{ form.category }}
+    {% for error in form.category.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.body.id_for_label }}">Body</label>
+    {{ form.body }}
+    {% for error in form.body.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  </div>
+  <button type="submit" class="button">Publish</button>
+</form>
+{% else %}
+{# categories are made in the admin, which an author may not have access to, so no link #}
+<p class="muted">A post needs a category, and there are none yet. Create a category in the admin first.</p>
+{% endif %}
+{% endblock %}
