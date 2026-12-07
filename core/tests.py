@@ -91,7 +91,7 @@ def test_home_page_is_html_with_content_and_assets(client, settings):
 
     assert response.status_code == 200
     assert response["Content-Type"].startswith("text/html")
-    assert html.lstrip().startswith("<!doctype html>")
+    assert html.lstrip().lower().startswith("<!doctype html>")
     assert "<h1>Test Blog</h1>" in html
     assert (
         '<script type="module" crossorigin="" src="/static/assets/app-3f9a1c2b.js">'
@@ -188,13 +188,17 @@ def test_header_shows_the_signed_in_user_and_a_logout_form(client, get_html):
 def test_theme_control_is_on_every_page(client, get_html, url, signed_in):
     if signed_in:
         client.force_login(UserFactory())
-        url = "/" if url == "/login/" else url  # signed-in users are redirected off the login page
+        url = (
+            "/" if url == "/login/" else url
+        )  # signed-in users are redirected off the login page
 
     html = get_html(url)
 
     select = re.search(r'<select aria-label="Theme">(.*?)</select>', html, re.DOTALL)
     assert select, "no Theme control"
-    assert re.findall(r'<option value="(\w+)"[^>]*>(\w+)</option>', select.group(1)) == [
+    assert re.findall(
+        r'<option value="(\w+)"[^>]*>(\w+)</option>', select.group(1)
+    ) == [
         ("light", "Light"),
         ("dark", "Dark"),
         ("system", "System"),
@@ -279,7 +283,9 @@ def test_not_found_page(client, url):
     assert HOME_LINK in html
 
 
-@pytest.mark.parametrize(("url", "status"), [("/refuse-here/", 403), ("/missing-here/", 404)])
+@pytest.mark.parametrize(
+    ("url", "status"), [("/refuse-here/", 403), ("/missing-here/", 404)]
+)
 def test_error_pages_show_no_internal_details(client, extra_urls, url, status):
     response = client.get(url)
     html = response.content.decode()
@@ -570,7 +576,9 @@ def test_narrow_screen_shows_the_header_without_a_menu_or_sideways_scroll(
     page.emulate_media(color_scheme="light")
     page.goto(f"{reader_site}{path}")
 
-    expect(page.locator("header").get_by_role("link", name=settings.SITE_NAME)).to_be_visible()
+    expect(
+        page.locator("header").get_by_role("link", name=settings.SITE_NAME)
+    ).to_be_visible()
     expect(site_nav(page).get_by_role("link", name="Home")).to_be_visible()
     if path != "/login/":
         expect(site_nav(page).get_by_role("link", name="Posts")).to_be_visible()

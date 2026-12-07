@@ -1,18 +1,16 @@
 {% extends "base.html" %}
-
 {% block title %}{{ post.title }} · {{ site_name }}{% endblock %}
-
 {% block content %}
-<article>
-  <h1>{{ post.title }}</h1>
-  <div class="meta">
-    {{ post.category.name }}
-    {% if post.published_at %}· <time datetime="{{ post.published_at|date:'c' }}">{{ post.published_at|date }}</time>{% endif %}
-  </div>
-  {# plain text: one paragraph per line, auto-escaped, so markup in a body is shown as text #}
-  {% for line in lines %}
-  <p>{{ line }}</p>
-  {% endfor %}
-</article>
-<p><a href="{% url 'post_list' %}">All posts</a></p>
+    <article>
+        <h1>{{ post.title }}</h1>
+        <div class="meta">
+            {{ post.category.name }}
+            {% if post.published_at %}· <time datetime="{{ post.published_at|date:'c' }}">{{ post.published_at|date }}</time>{% endif %}
+        </div>
+        {# plain text: one paragraph per line, auto-escaped, so markup in a body is shown as text #}
+        {% for line in lines %}
+            <p>{{ line }}</p>
+        {% endfor %}
+    </article>
+    <p><a href="{% url 'post_list' %}">All posts</a></p>
 {% endblock %}

@@ -17,6 +17,14 @@ uv run python manage.py runserver
 bun run dev                           # second terminal: Vite dev server with HMR
 ```
 
+## Update
+
+```bash
+uv tree --outdated --depth 1   # see what's behind
+uv lock --upgrade              # re-resolve everything to the latest pyproject.toml allows
+uv sync                        # install into .venv
+./scripts/check.sh 
+```
 Open http://localhost:8000/. With `DEBUG=True`, pages load their scripts from the
 Vite dev server on port 5173, so keep `bun run dev` running.
 
